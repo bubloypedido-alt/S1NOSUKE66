@@ -53,10 +53,10 @@ struct ContentView: View {
                 loadFiles()
             }
             .fileImporter(
-                isPresented: $showImporter,
-                allowsMultipleSelection: false
-                allowsMultipleSelection: true
-            ) { result in
+    isPresented: $showImporter,
+    allowedContentTypes: [.zip, .data],
+    allowsMultipleSelection: false
+) { result in
                 do {
                     let urls = try result.get()
 
