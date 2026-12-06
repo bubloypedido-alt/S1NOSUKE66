@@ -1,4 +1,3 @@
-
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -22,42 +21,70 @@ struct ContentView: View {
                     .font(.system(size: 65))
                     .foregroundColor(.blue)
 
-                Text("S1NOSUKE XIT7")
+                Text("S1NOSUKE")
                     .font(.largeTitle)
                     .bold()
 
-                Button("📂 Importar archivo") {
+                Button {
                     showImporter = true
+                } label: {
+                    Label("Importar archivo",
+                          systemImage: "plus.circle.fill")
+                        .padding()
+                        .foregroundColor(.white)
+                        .background(Color.blue)
+                        .cornerRadius(12)
                 }
-                .buttonStyle(.borderedProminent)
 
                 List {
                     ForEach(files, id: \.self) { file in
-                        HStack {
-                            Image(systemName: "doc.fill")
-                            Text(file.lastPathComponent)
+                        Button {
+                            shareFile(file)
+                        } label: {
+                            Label(file.lastPathComponent,
+                                  systemImage: "doc.fill")
                         }
                     }
                     .onDelete(perform: deleteFiles)
                 }
             }
             .navigationTitle("Mis archivos")
-            .onAppear(perform: loadFiles)
             .fileImporter(
                 isPresented: $showImporter,
                 allowedContentTypes: [.item],
                 allowsMultipleSelection: true
             ) { result in
-                switch result {
-                case .success(let urls):
-                    for url in urls {
-                        importFile(url)
-                    }
-                    loadFiles()
+                do {
+                    let urls = try result.get()
 
-                case .failure(let error):
+                    for url in urls {
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer {
+                            if access {
+                                url.stopAccessingSecurityScopedResource()
+                            }
+                        }
+
+                        let destination = folder
+                            .appendingPathComponent(url.lastPathComponent)
+
+                        if !FileManager.default.fileExists(
+                            atPath: destination.path
+                        ) {
+                            try FileManager.default.copyItem(
+                                at: url,
+                                to: destination
+                            )
+                        }
+                    }
+
+                    loadFiles()
+                    message = "Archivos importados correctamente"
+                    showAlert = true
+                } catch {
                     message = error.localizedDescription
                     showAlert = true
+                    loadFiles()
                 }
             }
             .alert("S1NOSUKE", isPresented: $showAlert) {
@@ -65,42 +92,11 @@ struct ContentView: View {
             } message: {
                 Text(message)
             }
-        }
-    }
-
-    private func importFile(_ url: URL) {
-        let access = url.startAccessingSecurityScopedResource()
-        defer {
-            if access {
-                url.stopAccessingSecurityScopedResource()
+            .onAppear {
+                loadFiles()
             }
         }
-
-        let destination = folder.appendingPathComponent(
-            url.lastPathComponent
-        )
-
-        do {
-            if FileManager.default.fileExists(
-                atPath: destination.path
-            ) {
-                try FileManager.default.removeItem(
-                    at: destination
-                )
-            }
-
-            try FileManager.default.copyItem(
-                at: url,
-                to: destination
-            )
-
-            message = "Archivo importado correctamente"
-            showAlert = true
-
-        } catch {
-            message = "Error: \(error.localizedDescription)"
-            showAlert = true
-        }
+        .navigationViewStyle(StackNavigationViewStyle())
     }
 
     private func loadFiles() {
@@ -112,11 +108,33 @@ struct ContentView: View {
 
     private func deleteFiles(at offsets: IndexSet) {
         for index in offsets {
-            try? FileManager.default.removeItem(
-                at: files[index]
-            )
+            try? FileManager.default.removeItem(at: files[index])
         }
         loadFiles()
     }
-}
 
+    private func shareFile(_ url: URL) {
+        let controller = UIActivityViewController(
+            activityItems: [url],
+            applicationActivities: nil
+        )
+
+        if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }),
+           let root = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
+
+            if let popover = controller.popoverPresentationController {
+                popover.sourceView = root.view
+                popover.sourceRect = CGRect(
+                    x: root.view.bounds.midX,
+                    y: root.view.bounds.midY,
+                    width: 1,
+                    height: 1
+                )
+            }
+
+            root.present(controller, animated: true)
+        }
+    }
+}
