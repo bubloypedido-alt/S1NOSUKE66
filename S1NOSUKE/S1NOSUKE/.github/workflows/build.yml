@@ -1,0 +1,44 @@
+name: Build S1NOSUKE XIT7
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar proyecto
+        run: xcodegen generate
+
+      - name: Compilar aplicacion
+        run: |
+          xcodebuild \
+            -project S1NOSUKE.xcodeproj \
+            -scheme S1NOSUKE \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Crear IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/S1NOSUKE.app Payload/
+          zip -r S1NOSUKE_XIT7.ipa Payload
+
+      - name: Subir IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: S1NOSUKE-XIT7
+          path: S1NOSUKE_XIT7.ipa
