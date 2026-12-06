@@ -54,7 +54,7 @@ struct ContentView: View {
             }
             .fileImporter(
                 isPresented: $showImporter,
-                allowedContentTypes: [.item],
+                allowsMultipleSelection: false
                 allowsMultipleSelection: true
             ) { result in
                 do {
