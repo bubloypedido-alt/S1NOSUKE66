@@ -1,9 +1,10 @@
+
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
     @State private var showImporter = false
-    @State private var files: [String] = []
+    @State private var files: [URL] = []
     @State private var message = ""
     @State private var showAlert = false
 
@@ -19,93 +20,103 @@ struct ContentView: View {
             VStack(spacing: 20) {
                 Image(systemName: "folder.fill")
                     .font(.system(size: 65))
-                    .foregroundColor(.red)
+                    .foregroundColor(.blue)
 
                 Text("S1NOSUKE XIT7")
                     .font(.largeTitle)
-                    .fontWeight(.black)
-                    .foregroundColor(.red)
+                    .bold()
 
-                Text("File Manager | iOS 15+")
-                    .foregroundColor(.gray)
-
-                Button {
+                Button("📂 Importar archivo") {
                     showImporter = true
-                } label: {
-                    Label("Importar archivos",
-                          systemImage: "folder.badge.plus")
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(Color.red)
-                        .foregroundColor(.white)
-                        .cornerRadius(12)
                 }
+                .buttonStyle(.borderedProminent)
 
-                List(files, id: \.self) { file in
-                    Label(file, systemImage: "doc.fill")
-                }
-
-                Text("Version 2.0.0")
-                    .foregroundColor(.gray)
-            }
-            .padding()
-            .onAppear {
-                loadFiles()
-            }
-            .fileImporter(
-    isPresented: $showImporter,
-    allowedContentTypes: [.zip, .data],
-    allowsMultipleSelection: false
-) { result in
-                do {
-                    let urls = try result.get()
-
-                    for url in urls {
-                        let access = url.startAccessingSecurityScopedResource()
-                        defer {
-                            if access {
-                                url.stopAccessingSecurityScopedResource()
-                            }
+                List {
+                    ForEach(files, id: \.self) { file in
+                        HStack {
+                            Image(systemName: "doc.fill")
+                            Text(file.lastPathComponent)
                         }
-
-                        var destination = folder.appendingPathComponent(
-                            url.lastPathComponent
-                        )
-
-                        if FileManager.default.fileExists(
-                            atPath: destination.path
-                        ) {
-                            destination = folder.appendingPathComponent(
-                                UUID().uuidString + "_" + url.lastPathComponent
-                            )
-                        }
-
-                        try FileManager.default.copyItem(
-                            at: url,
-                            to: destination
-                        )
                     }
-
-                    message = "Archivos importados correctamente."
-                } catch {
-                    message = error.localizedDescription
+                    .onDelete(perform: deleteFiles)
                 }
-
-                loadFiles()
-                showAlert = true
             }
-            .alert("S1NOSUKE XIT7", isPresented: $showAlert) {
-                Button("OK", role: .cancel) {}
+            .navigationTitle("Mis archivos")
+            .onAppear(perform: loadFiles)
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.item],
+                allowsMultipleSelection: true
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    for url in urls {
+                        importFile(url)
+                    }
+                    loadFiles()
+
+                case .failure(let error):
+                    message = error.localizedDescription
+                    showAlert = true
+                }
+            }
+            .alert("S1NOSUKE", isPresented: $showAlert) {
+                Button("Aceptar", role: .cancel) {}
             } message: {
                 Text(message)
             }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
     }
 
-    func loadFiles() {
+    private func importFile(_ url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer {
+            if access {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let destination = folder.appendingPathComponent(
+            url.lastPathComponent
+        )
+
+        do {
+            if FileManager.default.fileExists(
+                atPath: destination.path
+            ) {
+                try FileManager.default.removeItem(
+                    at: destination
+                )
+            }
+
+            try FileManager.default.copyItem(
+                at: url,
+                to: destination
+            )
+
+            message = "Archivo importado correctamente"
+            showAlert = true
+
+        } catch {
+            message = "Error: \(error.localizedDescription)"
+            showAlert = true
+        }
+    }
+
+    private func loadFiles() {
         files = (try? FileManager.default.contentsOfDirectory(
-            atPath: folder.path
-        ))?.sorted() ?? []
+            at: folder,
+            includingPropertiesForKeys: nil
+        )) ?? []
+    }
+
+    private func deleteFiles(at offsets: IndexSet) {
+        for index in offsets {
+            try? FileManager.default.removeItem(
+                at: files[index]
+            )
+        }
+        loadFiles()
     }
 }
+
