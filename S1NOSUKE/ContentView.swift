@@ -22,7 +22,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationView {
-            VStack(spacing: 8) {
+            VStack {
                 HStack {
                     Button {
                         importing = true
@@ -42,7 +42,6 @@ struct ContentView: View {
 
                 Text(folder.path)
                     .font(.caption2)
-                    .foregroundColor(.secondary)
 
                 TextField("Buscar archivos", text: $search)
                     .textFieldStyle(.roundedBorder)
@@ -148,8 +147,9 @@ struct ContentView: View {
 
                         try fm.copyItem(at: source, to: destination)
                     }
+
                     reload()
-                    notify("Importación completada")
+                    notify("Archivos importados correctamente")
                 } catch {
                     reload()
                     notify(error.localizedDescription)
@@ -158,23 +158,40 @@ struct ContentView: View {
             .sheet(isPresented: $applications) {
                 NavigationView {
                     List {
-                        Button {
-                            folder = fm.urls(
-                                for: .documentDirectory,
-                                in: .userDomainMask
-                            )[0]
-                            applications = false
-                            reload()
-                        } label: {
-                            Label(
-                                "S1NOSUKE XIT7",
-                                systemImage: "folder.fill"
-                            )
+                        Section(header: Text("Documentos disponibles")) {
+                            Button {
+                                folder = fm.urls(
+                                    for: .documentDirectory,
+                                    in: .userDomainMask
+                                )[0]
+                                applications = false
+                                reload()
+                            } label: {
+                                Label(
+                                    "S1NOSUKE XIT7",
+                                    systemImage: "folder.fill"
+                                )
+                            }
+
+                            Button {
+                                applications = false
+                                DispatchQueue.main.asyncAfter(
+                                    deadline: .now() + 0.5
+                                ) {
+                                    importing = true
+                                }
+                            } label: {
+                                Label(
+                                    "Explorar archivos del iPhone",
+                                    systemImage: "iphone"
+                                )
+                            }
                         }
 
-                        Text("iOS restringe el acceso a las carpetas privadas de otras aplicaciones.")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
+                        Section(header: Text("Aplicaciones externas")) {
+                            Text("El acceso depende de los permisos de iOS y de las carpetas compartidas por cada aplicación.")
+                                .font(.footnote)
+                        }
                     }
                     .navigationTitle("Aplicaciones")
                     .toolbar {
@@ -206,8 +223,7 @@ struct ContentView: View {
         do {
             files = try fm.contentsOfDirectory(
                 at: folder,
-                includingPropertiesForKeys: nil,
-                options: [.skipsHiddenFiles]
+                includingPropertiesForKeys: nil
             ).sorted {
                 $0.lastPathComponent < $1.lastPathComponent
             }
@@ -230,7 +246,7 @@ struct ContentView: View {
 
             try fm.unzipItem(at: file, to: destination)
             reload()
-            notify("ZIP descomprimido correctamente")
+            notify("ZIP extraído correctamente")
         } catch {
             reload()
             notify(error.localizedDescription)
