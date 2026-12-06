@@ -49,7 +49,12 @@ struct ContentView: View {
 
                 Text("Archivos: \(files.count)")
                     .foregroundColor(.secondary)
-
+Button {
+    showImporter = true
+} label: {
+    Label("Explorar archivos", systemImage: "folder.fill")
+        .padding()
+}
                 if currentFolder != nil {
                     Button("Volver") {
                         let parent = folder
